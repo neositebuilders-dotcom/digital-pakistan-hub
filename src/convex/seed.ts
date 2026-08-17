@@ -2,10 +2,45 @@ import { v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 
-export const SEED_VERSION = "4";
+export const SEED_VERSION = "5";
 
 const LOCK_KEY = "seedLock";
 const LOCK_TIMEOUT_MS = 5 * 60_000;
+
+// ---- Offline product covers -------------------------------------------------
+// Generated as inline SVG data URIs so the store always has real imagery,
+// even in environments with no access to external image hosts (e.g. picsum).
+
+const COVER_PALETTES: [string, string][] = [
+  ["#0f766e", "#022c22"], // teal-700 → teal-950
+  ["#047857", "#022c22"], // emerald-700 → emerald-950
+  ["#0e7490", "#083344"], // cyan-700 → cyan-950
+  ["#b45309", "#451a03"], // amber-700 → amber-950
+  ["#7c3aed", "#2e1065"], // violet-600 → violet-950
+  ["#be185d", "#500724"], // pink-700 → pink-950
+  ["#475569", "#0f172a"], // slate-600 → slate-900
+  ["#a16207", "#422006"], // yellow-700 → yellow-950
+];
+
+function coverSvg(productName: string, index: number): string {
+  const [c1, c2] = COVER_PALETTES[index % COVER_PALETTES.length]!;
+  const initial = (productName.replace(/[^A-Za-z0-9 ]/g, "").trim().charAt(0) || "H").toUpperCase();
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">` +
+    `<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">` +
+    `<stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/>` +
+    `</linearGradient></defs>` +
+    `<rect width="800" height="600" fill="url(#bg)"/>` +
+    `<circle cx="690" cy="80" r="190" fill="#ffffff" opacity="0.07"/>` +
+    `<circle cx="70" cy="550" r="230" fill="#ffffff" opacity="0.05"/>` +
+    `<circle cx="400" cy="300" r="250" fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="2"/>` +
+    `<rect x="225" y="135" width="350" height="330" rx="26" fill="#ffffff" opacity="0.14"/>` +
+    `<rect x="245" y="155" width="310" height="290" rx="18" fill="#ffffff" opacity="0.97"/>` +
+    `<text x="400" y="330" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="150" font-weight="700" fill="${c2}">${initial}</text>` +
+    `<text x="400" y="408" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="22" letter-spacing="10" fill="${c1}">HABITZY</text>` +
+    `</svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
 
 // Internal helpers (no auth — used by the seeding action)
 
@@ -535,7 +570,7 @@ export const seedStore = action({
         tags: p.tags,
         featured: p.featured,
         bestseller: p.bestseller,
-        thumbnailUrl: `https://picsum.photos/seed/${p.name.toLowerCase().replace(/[^a-z0-9]+/g, "")}/800/600`,
+        thumbnailUrl: coverSvg(p.name, products.indexOf(p)),
         files,
         format: p.format,
         fileSize: fileSizeLabel,

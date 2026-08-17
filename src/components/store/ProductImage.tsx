@@ -9,6 +9,14 @@ interface Props {
   fallbackText?: string;
 }
 
+/**
+ * Product thumbnail/preview image.
+ *
+ * - Real images always fill their container: `object-cover` is applied last so
+ *   no caller class can accidentally letterbox or stretch the image.
+ * - If the image is missing or fails to load, a branded gradient placeholder
+ *   fills the same space instead of leaving a blank area.
+ */
 export function ProductImage({ src, alt, className, imgClassName, fallbackText }: Props) {
   const [failed, setFailed] = useState(false);
   const text = fallbackText ?? alt?.charAt(0) ?? "P";
@@ -17,12 +25,21 @@ export function ProductImage({ src, alt, className, imgClassName, fallbackText }
     return (
       <div
         className={cn(
-          "flex items-center justify-center bg-gradient-to-br from-emerald-50 via-teal-50 to-stone-100 text-emerald-900/50",
+          "relative flex items-center justify-center overflow-hidden bg-gradient-to-br from-teal-600 via-emerald-700 to-teal-950",
           className,
         )}
+        role="img"
         aria-label={alt}
       >
-        <span className="text-4xl font-bold tracking-tight">{text}</span>
+        {/* soft decorative circles so the placeholder never looks flat */}
+        <div className="pointer-events-none absolute -right-8 -top-10 size-32 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -bottom-12 -left-8 size-40 rounded-full bg-white/10" />
+        <span className="relative text-5xl font-bold tracking-tight text-white/90 drop-shadow-sm">
+          {text}
+        </span>
+        <span className="absolute bottom-2.5 right-3 text-[9px] font-semibold uppercase tracking-[0.3em] text-white/50">
+          Habitzy
+        </span>
       </div>
     );
   }
@@ -31,8 +48,9 @@ export function ProductImage({ src, alt, className, imgClassName, fallbackText }
       src={src}
       alt={alt}
       loading="lazy"
+      draggable={false}
       onError={() => setFailed(true)}
-      className={cn("object-cover", imgClassName, className)}
+      className={cn(imgClassName, className, "block select-none object-cover")}
     />
   );
 }
