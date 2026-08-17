@@ -305,8 +305,10 @@ the Convex CLI):
 
 3. **In Vercel** (project → Settings → Environment Variables):
 
-   - `VITE_CONVEX_URL` = your production Convex URL from step 1.
-     This is required — the frontend connects to Convex through it.
+   - `VITE_CONVEX_URL` is already wired into the `build` script in
+     `package.json` (points at the production Convex deployment), so no Vercel
+     env var is needed. If you ever switch deployments, update the URL in that
+     script (a Vercel env var with the same name will NOT override it).
    - Framework preset **Vite** is auto-detected: build command `npm run build`,
      output directory `dist`. The `prebuild` script runs `convex codegen`
      automatically, so Convex's generated types (`src/convex/_generated`,
