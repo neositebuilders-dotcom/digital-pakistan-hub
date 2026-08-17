@@ -270,3 +270,65 @@ When using convex, make sure:
 - This includes importing generated files like `@/convex/_generated/server`, `@/convex/_generated/api`
 - Remember to import functions like useQuery, useMutation, useAction, etc. from `convex/react`
 - NEVER have return type validators.
+
+# Deploying to Vercel
+
+Habitzy is a Vite single-page app with a Convex backend. The database, file
+storage, auth (email OTP), payment-screenshot uploads and digital downloads all
+live in Convex cloud — Vercel only serves the built frontend (`dist/`). The
+`vercel.json` in the repo root routes every path to `index.html` so deep links
+(`/store/...`, `/order/...`, `/admin`, `/dashboard`) work with client-side
+routing.
+
+## One-time setup
+
+1. **Push the Convex backend to production** (run once from any machine with
+the Convex CLI):
+
+   ```bash
+   npx convex login
+   npx convex deploy --prod
+   ```
+
+   This creates your production Convex deployment and uploads all functions.
+   Note the production deployment URL, e.g. `https://your-project-xxx.convex.cloud`.
+
+2. **Set optional env vars on the Convex deployment:**
+
+   ```bash
+   npx convex env set VLY_APP_NAME Habitzy          # shown as the sender/app in OTP emails
+   npx convex env set VLY_INTEGRATION_KEY <your key> # enables transactional email (order & payment notifications)
+   ```
+
+   `CONVEX_SITE_URL` is set automatically by Convex, and the email-OTP relay
+   is a managed endpoint, so customer sign-in works out of the box.
+
+3. **In Vercel** (project → Settings → Environment Variables):
+
+   - `VITE_CONVEX_URL` = your production Convex URL from step 1.
+     This is required — the frontend connects to Convex through it.
+   - Framework preset **Vite** is auto-detected: build command `npm run build`,
+     output directory `dist`. The production build is verified to pass
+     (`tsc -b && vite build`).
+
+4. Deploy. On first visit the store auto-seeds its demo catalog, and the
+**first person to sign in becomes the admin** (via the email-OTP flow on
+`/auth`). Everything else is managed from `/admin`.
+
+> Seeded payment accounts are placeholders — replace them with your real
+> Bank Transfer / Easypaisa / JazzCash details under **Admin → Settings →
+> Payments**, and set your WhatsApp number under **Admin → Settings → General**.
+
+### Optional: auto-deploy Convex on every Vercel build
+
+To push backend changes together with the frontend, set `CONVEX_DEPLOYMENT`
+(prod deployment URL) as a Vercel env var and change the Vercel build command
+to:
+
+```bash
+npx convex deploy && npm run build
+```
+
+(Requires the Vercel project to be linked to the same Convex account via
+`npx convex login` on the build machine; if you prefer, keep deploying Convex
+manually with `npx convex deploy --prod`.)
