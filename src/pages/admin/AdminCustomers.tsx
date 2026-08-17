@@ -1,6 +1,5 @@
 import { api } from "@/convex/_generated/api";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -10,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { StatusBadge } from "@/components/store/StatusBadge";
 import { formatDate, formatPKR, timeAgo } from "@/lib/format";
 import { Loader2, Search } from "lucide-react";
 import { useQuery } from "convex/react";

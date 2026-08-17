@@ -8,12 +8,11 @@ import { formatDateTime, formatPKR, timeAgo } from "@/lib/format";
 import { ArrowLeft, CheckCircle2, Download, Info, Loader2, XCircle } from "lucide-react";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 
 export default function AdminOrderDetail() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const order = useQuery(api.admin.getOrder, id ? { id: id as never } : "skip");
   const updateStatus = useMutation(api.admin.updateOrderStatus);
   const setDownloadGrant = useMutation(api.admin.setDownloadGrant);

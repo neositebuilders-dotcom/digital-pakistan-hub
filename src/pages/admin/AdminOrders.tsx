@@ -1,6 +1,4 @@
 import { api } from "@/convex/_generated/api";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/store/StatusBadge";
 import { formatPKR, timeAgo } from "@/lib/format";

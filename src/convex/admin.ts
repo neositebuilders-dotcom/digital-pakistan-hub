@@ -17,7 +17,6 @@ export const dashboardStats = query({
 
     const approved = orders.filter((o) => o.paymentStatus === "approved");
     const totalRevenue = approved.reduce((s, o) => s + o.total, 0);
-    const now = Date.now();
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
     const todaySales = approved

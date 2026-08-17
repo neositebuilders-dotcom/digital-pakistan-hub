@@ -1,7 +1,6 @@
 import { v } from "convex/values";
 import { query, mutation } from "./_generated/server";
 import { requireUser } from "./helpers";
-import type { Doc } from "./_generated/dataModel";
 
 interface DownloadGroup {
   orderId: string;
