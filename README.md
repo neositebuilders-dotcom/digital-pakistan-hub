@@ -308,8 +308,9 @@ the Convex CLI):
    - `VITE_CONVEX_URL` = your production Convex URL from step 1.
      This is required — the frontend connects to Convex through it.
    - Framework preset **Vite** is auto-detected: build command `npm run build`,
-     output directory `dist`. The production build is verified to pass
-     (`tsc -b && vite build`).
+     output directory `dist`. The `prebuild` script runs `convex codegen`
+     automatically, so Convex's generated types (`src/convex/_generated`,
+     gitignored) are created on Vercel before `tsc` runs — no manual step.
 
 4. Deploy. On first visit the store auto-seeds its demo catalog, and the
 **first person to sign in becomes the admin** (via the email-OTP flow on
