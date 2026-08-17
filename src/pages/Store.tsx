@@ -83,7 +83,7 @@ export default function Store() {
           {category ? categories.find((c) => c.slug === category)?.name ?? "Category" : "All products"}
         </h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          {result ? `${result.total} digital product${result.total === 1 ? "" : "s"} — pay with Bank Transfer, Easypaisa or JazzCash` : "Loading products…"}
+          {result ? `${result.total} habit-building product${result.total === 1 ? "" : "s"} — pay with Bank Transfer, Easypaisa or JazzCash` : "Loading products…"}
         </p>
       </div>
 
@@ -100,7 +100,7 @@ export default function Store() {
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search ebooks, templates, courses…"
+            placeholder="Search trackers, planners, ebooks…"
             className="pl-9 pr-16"
           />
           {searchInput && (

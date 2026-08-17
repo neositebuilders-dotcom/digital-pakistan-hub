@@ -11,11 +11,11 @@ import {
 
 /** Defaults used when the admin has not configured something yet. */
 export const DEFAULT_GENERAL = {
-  siteName: "Digital Pakistan Hub",
-  tagline: "Premium digital products, delivered instantly",
+  siteName: "Habitzy",
+  tagline: "Build better habits, one day at a time",
   description:
-    "High-quality ebooks, templates, courses and design resources made in Pakistan — pay with Bank Transfer, Easypaisa or JazzCash.",
-  contactEmail: "hello@example.com",
+    "Habit trackers, planners, ebooks and courses made in Pakistan — pay with Bank Transfer, Easypaisa or JazzCash and download instantly after verification.",
+  contactEmail: "hello@habitzy.pk",
   whatsapp: "923001234567",
   phone: "+92 300 1234567",
   logoUrl: "",
@@ -52,7 +52,7 @@ export const DEFAULT_PAYMENTS = {
 export const DEFAULT_EMAIL = {
   enabled: true,
   businessEmail: "",
-  senderName: "Digital Pakistan Hub",
+  senderName: "Habitzy",
   notifyNewOrder: true,
   notifyNewPayment: true,
   notifyPaymentApproved: true,

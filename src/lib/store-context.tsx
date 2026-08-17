@@ -70,7 +70,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [settings, seedStore]);
 
   const value = useMemo<StoreContextValue>(() => {
-    const siteName = settings?.general.siteName ?? "Digital Store";
+    const siteName = settings?.general.siteName ?? "Habitzy";
     return {
       settings,
       categories,

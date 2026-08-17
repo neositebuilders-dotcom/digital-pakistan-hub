@@ -50,7 +50,7 @@ export default function Cart() {
         <ShoppingBag className="size-12 text-muted-foreground/40" />
         <h1 className="text-2xl font-bold tracking-tight">Your cart is empty</h1>
         <p className="max-w-sm text-sm text-muted-foreground">
-          Browse the store and add some digital products — they'll be ready the moment your payment is verified.
+          Browse the store and add some trackers, planners or ebooks — they'll be ready the moment your payment is verified.
         </p>
         <Button className="mt-2 cursor-pointer" onClick={() => navigate("/store")}>
           Explore products <ArrowRight className="size-4" />

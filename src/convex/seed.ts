@@ -2,6 +2,11 @@ import { v } from "convex/values";
 import { action, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
 
+export const SEED_VERSION = "4";
+
+const LOCK_KEY = "seedLock";
+const LOCK_TIMEOUT_MS = 5 * 60_000;
+
 // Internal helpers (no auth — used by the seeding action)
 
 export const checkSeeded = internalQuery({
@@ -12,7 +17,84 @@ export const checkSeeded = internalQuery({
       .withIndex("by_key", (q) => q.eq("key", "general"))
       .first();
     const products = await ctx.db.query("products").take(1);
-    return { hasSettings: !!settings, hasProducts: products.length > 0 };
+    const version =
+      settings && typeof settings.value === "object" && settings.value !== null
+        ? (settings.value as Record<string, unknown>).seedVersion
+        : undefined;
+    const seeded = products.length > 0 && version === SEED_VERSION;
+    return { seeded };
+  },
+});
+
+/** Try to claim the seeding lock. Returns false if another seed is running. */
+export const acquireLock = internalMutation({
+  args: { owner: v.string() },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", LOCK_KEY))
+      .first();
+    if (existing) {
+      const value = existing.value as { at?: number } | null;
+      const at = typeof value?.at === "number" ? value.at : 0;
+      if (Date.now() - at < LOCK_TIMEOUT_MS) return false;
+      await ctx.db.patch(existing._id, { value: { owner: args.owner, at: Date.now() } });
+      return true;
+    }
+    await ctx.db.insert("settings", {
+      key: LOCK_KEY,
+      value: { owner: args.owner, at: Date.now() },
+    });
+    return true;
+  },
+});
+
+export const releaseLock = internalMutation({
+  args: { owner: v.string() },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db
+      .query("settings")
+      .withIndex("by_key", (q) => q.eq("key", LOCK_KEY))
+      .first();
+    if (existing) {
+      const value = existing.value as { owner?: string } | null;
+      if (!value || value.owner === args.owner) {
+        await ctx.db.delete(existing._id);
+      }
+    }
+  },
+});
+
+/** Clear all store data (products, their files, categories, coupons). */
+export const clearStore = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const products = await ctx.db.query("products").collect();
+    for (const p of products) {
+      for (const f of p.files ?? []) {
+        await ctx.storage.delete(f.storageId as never).catch(() => {});
+      }
+      if (p.thumbnail?.storageId) {
+        await ctx.storage.delete(p.thumbnail.storageId as never).catch(() => {});
+      }
+      for (const g of p.gallery ?? []) {
+        if (g.storageId) {
+          await ctx.storage.delete(g.storageId as never).catch(() => {});
+        }
+      }
+      await ctx.db.delete(p._id);
+    }
+    const categories = await ctx.db.query("categories").collect();
+    for (const c of categories) await ctx.db.delete(c._id);
+    const coupons = await ctx.db.query("coupons").collect();
+    for (const c of coupons) await ctx.db.delete(c._id);
+    const settings = await ctx.db.query("settings").collect();
+    for (const s of settings) {
+      // Never delete the seeding lock while a run holds it — that would let a
+      // concurrent seeder interleave and duplicate data.
+      if (s.key === LOCK_KEY) continue;
+      await ctx.db.delete(s._id);
+    }
   },
 });
 
@@ -162,30 +244,47 @@ function sampleFileContent(productName: string, fileName: string): string {
     `2. Replace this file with your actual digital file`,
     `3. Update the price, description and images`,
     ``,
-    `Thank you for using your digital products store.`,
+    `Thank you for shopping at Habitzy.`,
   ].join("\n");
 }
 
 export const seedStore = action({
   args: {},
   handler: async (ctx) => {
-    const { hasSettings, hasProducts } = await ctx.runQuery(internal.seed.checkSeeded);
-    if (hasSettings && hasProducts) {
+    const { seeded } = await ctx.runQuery(internal.seed.checkSeeded);
+    if (seeded) {
       return { ok: true, seeded: false };
     }
 
+    // Claim a lock so concurrent seed runs (frontend bootstrap + CLI) can't
+    // interleave and duplicate data.
+    const owner = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const locked = await ctx.runMutation(internal.seed.acquireLock, { owner });
+    if (!locked) {
+      return { ok: true, seeded: false, busy: true };
+    }
+    try {
+      // Another run may have finished while we waited for the lock.
+      const recheck = await ctx.runQuery(internal.seed.checkSeeded);
+      if (recheck.seeded) {
+        return { ok: true, seeded: false };
+      }
+
+      // Reset any older demo data before seeding the current version.
+      await ctx.runMutation(internal.seed.clearStore);
+
     // Categories
     const cats: { name: string; slug: string; description: string; icon: string }[] = [
-      { name: "Ebooks", slug: "ebooks", description: "In-depth guides and books on freelancing, business and skills.", icon: "BookOpen" },
-      { name: "Templates", slug: "templates", description: "Ready-to-use documents, plans and spreadsheets.", icon: "FileText" },
-      { name: "Graphics", slug: "graphics", description: "Social media graphics, Canva templates and visual packs.", icon: "Palette" },
-      { name: "UI Kits", slug: "ui-kits", description: "Figma files, design systems and mobile UI kits.", icon: "Layout" },
-      { name: "Business Resources", slug: "business-resources", description: "Tools and systems to run a business in Pakistan.", icon: "Briefcase" },
-      { name: "Marketing Resources", slug: "marketing-resources", description: "Funnels, WhatsApp tools and growth playbooks.", icon: "Megaphone" },
-      { name: "Courses", slug: "courses", description: "Step-by-step video courses you can start today.", icon: "PlayCircle" },
-      { name: "Design Resources", slug: "design-resources", description: "Presets, brushes and assets for creators.", icon: "Sparkles" },
-      { name: "Productivity", slug: "productivity", description: "Notion templates, planners and workflow systems.", icon: "Zap" },
-      { name: "Other Digital Products", slug: "other-digital-products", description: "Everything else, from scripts to checklists.", icon: "Package" },
+      { name: "Habit Trackers", slug: "habit-trackers", description: "Daily, weekly and yearly trackers for building routines that actually stick.", icon: "RefreshCw" },
+      { name: "Planners & Journals", slug: "planners-journals", description: "Digital planners, journals and printable pages to organise your day.", icon: "Notebook" },
+      { name: "Notion Templates", slug: "notion-templates", description: "Ready-to-duplicate Notion workspaces for goals, habits and life admin.", icon: "Layout" },
+      { name: "Ebooks & Guides", slug: "ebooks-guides", description: "Practical guides on habits, focus and getting more done.", icon: "BookOpen" },
+      { name: "Courses", slug: "courses", description: "Step-by-step video courses to level up your routines.", icon: "PlayCircle" },
+      { name: "Printables", slug: "printables", description: "Print-ready sheets: trackers, checklists and worksheets.", icon: "FileText" },
+      { name: "Wellness & Self-Care", slug: "wellness-self-care", description: "Mood trackers, journaling prompts and self-care routines.", icon: "Heart" },
+      { name: "Productivity Tools", slug: "productivity-tools", description: "Time-blocking, task management and deep-work systems.", icon: "Zap" },
+      { name: "Social Media Templates", slug: "social-templates", description: "Canva templates for wellness and productivity brands.", icon: "Palette" },
+      { name: "Other Digital Products", slug: "other-digital-products", description: "Everything else that helps you build better habits.", icon: "Package" },
     ];
 
     const catIds: Record<string, string> = {};
@@ -219,171 +318,189 @@ export const seedStore = action({
 
     const products: SeedProduct[] = [
       {
-        name: "Premium Business Plan Template Pack",
-        category: "templates",
-        price: 1499,
-        salePrice: 999,
-        shortDescription: "A complete, investor-ready business plan kit with financial model and pitch deck outline.",
+        name: "12-Month Habit Tracker (Notion + Excel)",
+        category: "habit-trackers",
+        price: 999,
+        salePrice: 699,
+        shortDescription: "Track up to 12 habits with streaks, monthly stats and phone-friendly views.",
         description:
-          "Stop staring at a blank page. This pack gives you a professionally structured business plan template, an auto-calculating financial model and a one-page pitch outline — all editable in Word and Excel.\n\nBuilt for Pakistani founders and freelancers who need to look professional fast. Fill in your details, adjust the numbers and export.",
-        tags: ["business", "templates", "startup", "pakistan"],
+          "Stop starting over every Monday. This tracker gives you everything you need to build habits that last — daily check-ins, weekly reviews, streak counting and clear monthly statistics.\n\nComes as a ready-to-duplicate Notion workspace plus an Excel version, so it works on your phone, laptop or printed out. Made for people who want small, consistent wins.",
+        tags: ["habits", "tracker", "notion", "routines"],
         featured: true,
         bestseller: true,
-        format: "DOCX / XLSX",
-        fileNames: ["Business-Plan-Template.docx", "Financial-Model.xlsx", "Pitch-Outline.docx"],
+        format: "NOTION / XLSX",
+        fileNames: ["Notion-Habit-Tracker.notion", "Habit-Tracker.xlsx", "Setup-Guide.pdf"],
         features: [
-          "Investor-ready structure",
-          "Auto-calculating financial model",
-          "Editable in Word & Excel",
+          "Track up to 12 habits at once",
+          "Automatic streaks & monthly stats",
+          "Works on phone, tablet and laptop",
           "Free updates forever",
         ],
-        whatsIncluded: ["Business plan template (10+ pages)", "Financial model with charts", "One-page pitch outline"],
+        whatsIncluded: ["Notion workspace template", "Excel tracker", "Setup guide"],
         downloadLimit: 5,
         createdAgoHours: 400,
       },
       {
-        name: "The Freelancer's Playbook (Ebook)",
-        category: "ebooks",
-        price: 999,
-        salePrice: 699,
-        shortDescription: "A practical guide to landing international clients and earning in dollars from Pakistan.",
+        name: "The Habit Blueprint — Ebook for Busy Pakistanis",
+        category: "ebooks-guides",
+        price: 799,
+        salePrice: 549,
+        shortDescription: "A practical 120-page guide to building routines that survive real life.",
         description:
-          "A 120-page practical ebook covering how to find clients, write proposals that win, price your work, and get paid reliably as a Pakistani freelancer. Includes scripts, templates and real examples.",
-        tags: ["ebook", "freelancing", "upwork", "fiverr"],
+          "Most habit advice assumes you have unlimited willpower and time. This ebook is written for people with jobs, studies, family and power outages.\n\nYou'll learn the 2-minute start, how to stack habits onto things you already do, how to track without obsessing, and how to bounce back after a bad week. Includes journaling prompts and a 30-day action plan.",
+        tags: ["ebook", "habits", "self-improvement", "productivity"],
         featured: true,
         bestseller: true,
         format: "PDF",
-        fileNames: ["The-Freelancers-Playbook.pdf"],
-        features: ["120+ pages", "Copy-paste proposal scripts", "Pricing cheat-sheet", "Read on any device"],
-        whatsIncluded: ["Full ebook (PDF)", "Proposal templates", "Rate calculator"],
+        fileNames: ["The-Habit-Blueprint.pdf"],
+        features: ["120+ pages", "30-day action plan", "Real-life strategies", "Read on any device"],
+        whatsIncluded: ["Full ebook (PDF)", "30-day action plan", "Journaling prompts"],
         downloadLimit: 5,
         createdAgoHours: 900,
       },
       {
-        name: "Social Media Graphics Mega Pack",
-        category: "graphics",
-        price: 1499,
-        salePrice: 1199,
-        shortDescription: "500+ editable Canva templates for posts, stories, reels covers and ads.",
+        name: "Daily Planner & Journal Bundle (Printable A4)",
+        category: "printables",
+        price: 649,
+        salePrice: 449,
+        shortDescription: "An undated planner, weekly review and gratitude journal — print at home.",
         description:
-          "Grow your brand without a designer. This mega pack includes 500+ fully editable Canva templates in a consistent, modern style — posts, stories, carousels, YouTube thumbnails and ad creatives.",
-        tags: ["canva", "social media", "templates", "marketing"],
+          "A calm, minimal planning system you can print at home and start using today. The bundle includes a daily planner page, a weekly review sheet and a guided gratitude journal.\n\nEverything is undated, so you can start on any day of the year. Print one week at a time or bind the whole set — it's your system now.",
+        tags: ["planner", "journal", "printable", "printables"],
         featured: true,
         bestseller: false,
-        format: "CANVA / PNG",
-        fileNames: ["Instagram-Post-Templates.cv", "Story-Templates.cv", "Thumbnail-Templates.cv"],
-        features: ["500+ editable templates", "Modern, consistent styles", "Brand kit included", "Resize in one click"],
-        whatsIncluded: ["300 post templates", "150 story templates", "50 thumbnail templates"],
+        format: "PDF",
+        fileNames: ["Daily-Planner-A4.pdf", "Weekly-Review.pdf", "Gratitude-Journal.pdf"],
+        features: ["Undated — start any day", "Print at home (A4)", "Minimal, distraction-free design", "12 months of pages"],
+        whatsIncluded: ["Daily planner pages", "Weekly review sheet", "Gratitude journal"],
         downloadLimit: 5,
         createdAgoHours: 250,
       },
       {
-        name: "Fintech Mobile App UI Kit",
-        category: "ui-kits",
-        price: 2499,
-        salePrice: 1799,
-        shortDescription: "120+ screens and components for a wallet / fintech app in Figma.",
+        name: "Notion Starter Kit for Students",
+        category: "notion-templates",
+        price: 699,
+        salePrice: 499,
+        shortDescription: "Class tracker, exam countdown and habit dashboard in one Notion workspace.",
         description:
-          "A complete Figma UI kit for building a modern fintech or wallet app. Includes 120+ screens, a full component library, auto-layout, light & dark themes and handoff-ready documentation.",
-        tags: ["figma", "ui kit", "fintech", "mobile app"],
+          "Keep your studies, assignments and habits in one place. This Notion starter kit includes a class and assignment tracker, an exam countdown, a simple grade calculator and a habit dashboard — all pre-built and ready to duplicate in one click.",
+        tags: ["notion", "student", "study", "productivity"],
         featured: false,
         bestseller: true,
-        format: "FIGMA",
-        fileNames: ["Fintech-UI-Kit.fig", "Component-Library.fig", "README.txt"],
-        features: ["120+ screens", "Auto-layout components", "Light & dark themes", "Handoff ready"],
-        whatsIncluded: ["Figma source file", "Component library", "Style guide"],
-        downloadLimit: 3,
+        format: "NOTION",
+        fileNames: ["Notion-Student-Kit.notion", "Setup-Guide.pdf"],
+        features: ["Duplicate in one click", "Assignment & exam trackers", "Habit dashboard included", "Beginner friendly"],
+        whatsIncluded: ["Notion workspace", "Setup guide", "Video walkthrough link"],
+        downloadLimit: 5,
         createdAgoHours: 120,
       },
       {
-        name: "Notion Starter Kit for Creators",
-        category: "productivity",
-        price: 799,
-        salePrice: 599,
-        shortDescription: "Dashboard, content calendar, finance tracker and client CRM — all in Notion.",
+        name: "Ramadan Habit Tracker & Prayer Planner",
+        category: "habit-trackers",
+        price: 549,
+        salePrice: 399,
+        shortDescription: "A beautiful tracker for salah, Quran goals and daily adhkar — in English & Urdu.",
         description:
-          "Run your entire creator business from one Notion workspace. Includes a command center dashboard, content calendar, simple finance tracker, client CRM and a project template you can duplicate instantly.",
-        tags: ["notion", "productivity", "content creator", "crm"],
-        featured: false,
-        bestseller: false,
-        format: "NOTION",
-        fileNames: ["Notion-Starter-Kit.notion", "Setup-Guide.pdf"],
-        features: ["Duplicate in one click", "Pre-built dashboard", "Client CRM included", "Beginner friendly"],
-        whatsIncluded: ["Workspace template", "Setup guide", "Video walkthrough link"],
-        downloadLimit: 5,
-        createdAgoHours: 48,
-      },
-      {
-        name: "WhatsApp Marketing Toolkit",
-        category: "marketing-resources",
-        price: 899,
-        salePrice: 649,
-        shortDescription: "Broadcast scripts, auto-reply flows and a 30-day growth plan for WhatsApp.",
-        description:
-          "The complete toolkit to market your business on WhatsApp in Pakistan: broadcast message scripts, auto-reply sequences, order-confirmation templates and a 30-day growth plan.",
-        tags: ["whatsapp", "marketing", "scripts", "pakistan"],
+          "Make this Ramadan your most organised one yet. This tracker helps you follow through on your salah, Quran and adhkar goals day by day, with space for daily reflections.\n\nBilingual (English & Urdu), beautifully designed, and available as both a printable PDF and an Excel planner.",
+        tags: ["ramadan", "salah", "quran", "planner"],
         featured: false,
         bestseller: true,
-        format: "DOCX / PDF",
-        fileNames: ["Broadcast-Scripts.docx", "Auto-Reply-Flows.docx", "30-Day-Growth-Plan.pdf"],
-        features: ["50+ copy-paste scripts", "Auto-reply templates", "30-day growth plan", "Made for Pakistan"],
-        whatsIncluded: ["Broadcast scripts", "Auto-reply flows", "Growth plan"],
+        format: "PDF / XLSX",
+        fileNames: ["Ramadan-Tracker.pdf", "Ramadan-Planner.xlsx"],
+        features: ["Salah & Quran goal trackers", "Daily adhkar checklist", "English & Urdu", "Printable or digital"],
+        whatsIncluded: ["Printable tracker (PDF)", "Excel planner", "Daily reflection pages"],
+        downloadLimit: 5,
+        createdAgoHours: 60,
+      },
+      {
+        name: "Deep Work Time-Blocking System (Excel)",
+        category: "productivity-tools",
+        price: 799,
+        salePrice: 599,
+        shortDescription: "Plan your day in 90-minute focus blocks and actually finish what matters.",
+        description:
+          "A complete time-blocking system for people drowning in tasks. Plan your week in 90-minute deep-work blocks, batch your admin, and review what actually moved the needle — all with automatic focus-time stats.",
+        tags: ["time blocking", "focus", "productivity", "excel"],
+        featured: true,
+        bestseller: false,
+        format: "XLSX / PDF",
+        fileNames: ["Time-Block-Template.xlsx", "Focus-Schedule.pdf"],
+        features: ["90-minute focus blocks", "Automatic focus-time stats", "Weekly review built in", "Works in Excel & Google Sheets"],
+        whatsIncluded: ["Time-block template", "Focus schedule guide", "Weekly review sheet"],
         downloadLimit: 5,
         createdAgoHours: 30,
       },
       {
-        name: "Dropshipping Masterclass (Course)",
+        name: "Morning Routine Reset — 5-Day Mini Course",
         category: "courses",
-        price: 3999,
-        salePrice: 2499,
-        shortDescription: "A complete video course: product research, store setup and paid ads on a budget.",
+        price: 1499,
+        salePrice: 999,
+        shortDescription: "Five short lessons and a worksheet to build a morning routine you keep.",
         description:
-          "A practical, no-fluff video course on building a dropshipping store from Pakistan — finding winning products, setting up your store, and running ads without burning your savings. Includes worksheets.",
-        tags: ["course", "dropshipping", "ecommerce", "ads"],
-        featured: true,
+          "Not another 5 a.m. routine. This mini course helps you design a morning that fits your life — five short video lessons, a fillable routine worksheet, and simple audio cues to follow along.\n\nBy day five you'll have a routine you've actually kept for a week, which is more than most people manage in a year.",
+        tags: ["course", "morning routine", "habits", "self-improvement"],
+        featured: false,
         bestseller: false,
         format: "MP4 + PDF",
-        fileNames: ["Course-Outline.pdf", "Product-Research-Worksheet.xlsx", "Ad-Budget-Calculator.xlsx"],
-        features: ["6+ hours of video", "Worksheets included", "Budget-friendly ad strategy", "Lifetime access"],
-        whatsIncluded: ["Video lessons", "Worksheets", "Resource list"],
+        fileNames: ["Course-Outline.pdf", "Morning-Routine-Worksheet.pdf", "Routine-Checklist.pdf"],
+        features: ["5 short video lessons", "Fillable worksheet", "Audio routine cues", "Lifetime access"],
+        whatsIncluded: ["Video lessons", "Routine worksheet", "Daily checklist"],
         downloadLimit: 3,
         createdAgoHours: 700,
       },
       {
-        name: "Moody Lightroom Presets Pack",
-        category: "design-resources",
-        price: 599,
-        salePrice: 399,
-        shortDescription: "20 cinematic Lightroom presets for mobile & desktop.",
+        name: "Mood & Journaling Prompts Pack (365 Days)",
+        category: "wellness-self-care",
+        price: 499,
+        salePrice: 349,
+        shortDescription: "A year of journaling prompts plus a simple mood tracker.",
         description:
-          "Transform your photos with 20 hand-tuned cinematic presets. Works with Lightroom Mobile and Desktop, includes before/after examples and a quick install guide.",
-        tags: ["lightroom", "presets", "photography", "editing"],
+          "One thoughtful prompt for every day of the year, plus a minimal mood tracker to spot your patterns over time.\n\nPrompts are short, varied and judgement-free — some are practical, some are playful, and a few will genuinely surprise you. Perfect for winding down at night.",
+        tags: ["journaling", "mood tracker", "self-care", "wellness"],
         featured: false,
         bestseller: false,
-        format: "DNG / XMP",
-        fileNames: ["Moody-Presets-Pack.xmp", "Install-Guide.pdf"],
-        features: ["20 presets", "Mobile + desktop", "Before/after examples", "Free updates"],
-        whatsIncluded: ["20 preset files", "Install guide", "Bonus: grain overlays"],
+        format: "PDF / XLSX",
+        fileNames: ["Journaling-Prompts.pdf", "Mood-Tracker.xlsx"],
+        features: ["365 unique prompts", "Mood tracking with charts", "Printable or digital", "No experience needed"],
+        whatsIncluded: ["Prompt pack (PDF)", "Mood tracker (Excel)"],
         downloadLimit: 5,
         createdAgoHours: 20,
       },
       {
-        name: "Invoice & Expense Tracker (Excel)",
-        category: "business-resources",
-        price: 499,
-        salePrice: 349,
-        shortDescription: "A simple, auto-calculating invoice system built for Pakistani freelancers.",
+        name: "Canva Templates for Wellness Brands (100+)",
+        category: "social-templates",
+        price: 1299,
+        salePrice: 899,
+        shortDescription: "100+ editable Canva templates for quote posts, habit tips and stories.",
         description:
-          "Send professional invoices and track expenses without complicated software. Auto-calculates totals, GST note, exchange-rate notes and monthly profit summaries. Works in Excel and Google Sheets.",
-        tags: ["excel", "invoice", "accounting", "freelancer"],
+          "Grow a wellness, fitness or productivity brand without hiring a designer. This pack includes 100+ fully editable Canva templates — quote posts, habit tips, carousels and stories — in one clean, consistent style.\n\nPlug in your brand colours and you're ready to post every day for months.",
+        tags: ["canva", "wellness", "social media", "templates"],
         featured: false,
         bestseller: false,
-        format: "XLSX",
-        fileNames: ["Invoice-Tracker.xlsx", "User-Guide.pdf"],
-        features: ["Auto calculations", "Monthly summaries", "Google Sheets ready", "Simple to use"],
-        whatsIncluded: ["Invoice tracker", "Expense sheet", "User guide"],
+        format: "CANVA",
+        fileNames: ["Post-Templates.cv", "Story-Templates.cv", "Carousel-Templates.cv"],
+        features: ["100+ editable templates", "Quote, tip & carousel styles", "Brand kit included", "Resize in one click"],
+        whatsIncluded: ["60 post templates", "30 story templates", "20 carousel templates"],
         downloadLimit: 5,
         createdAgoHours: 15,
+      },
+      {
+        name: "90-Day Goal Setting Workbook (Excel + PDF)",
+        category: "productivity-tools",
+        price: 599,
+        salePrice: 449,
+        shortDescription: "Turn a vague goal into a 90-day plan with weekly check-ins.",
+        description:
+          "Goals fail when they stay in your head. This workbook walks you through turning one big goal into a 90-day plan — milestones, weekly check-ins, obstacles and all — with an Excel tracker to keep your momentum visible.",
+        tags: ["goals", "planning", "workbook", "productivity"],
+        featured: false,
+        bestseller: false,
+        format: "PDF / XLSX",
+        fileNames: ["90-Day-Goal-Workbook.pdf", "Goal-Tracker.xlsx"],
+        features: ["90-day structured plan", "Weekly check-ins", "Obstacle & win log", "Excel + PDF included"],
+        whatsIncluded: ["Workbook (PDF)", "Goal tracker (Excel)"],
+        downloadLimit: 5,
+        createdAgoHours: 10,
       },
     ];
 
@@ -441,11 +558,12 @@ export const seedStore = action({
 
     await ctx.runMutation(internal.seed.writeDefaults, {
       general: {
-        siteName: "DigiStore PK",
-        tagline: "Premium digital products, delivered instantly",
+        seedVersion: SEED_VERSION,
+        siteName: "Habitzy",
+        tagline: "Build better habits, one day at a time",
         description:
-          "High-quality ebooks, templates, courses and design resources made in Pakistan — pay with Bank Transfer, Easypaisa or JazzCash and download instantly after verification.",
-        contactEmail: "hello@digistore.pk",
+          "Habit trackers, planners, ebooks and courses made in Pakistan — pay with Bank Transfer, Easypaisa or JazzCash and download instantly after verification.",
+        contactEmail: "hello@habitzy.pk",
         whatsapp: "923001234567",
         phone: "+92 300 1234567",
         logoUrl: "",
@@ -455,19 +573,19 @@ export const seedStore = action({
         enabledMethods: ["bank", "easypaisa", "jazzcash"],
         bank: {
           bankName: "Meezan Bank",
-          accountTitle: "DigiStore PK (Example)",
+          accountTitle: "Habitzy (Example)",
           accountNumber: "0101 0101 0101 0101",
           iban: "PK36 MEZN 0000 0001 0101 0101",
           branch: "Main Branch, Karachi",
           instructions: "Transfer the exact order amount and upload the bank receipt below.",
         },
         easypaisa: {
-          accountName: "DigiStore PK (Example)",
+          accountName: "Habitzy (Example)",
           number: "0300 1234567",
           instructions: "Send the exact order amount to the number above, then upload the SMS receipt.",
         },
         jazzcash: {
-          accountName: "DigiStore PK (Example)",
+          accountName: "Habitzy (Example)",
           number: "0300 1234567",
           instructions: "Send the exact order amount to the number above, then upload the SMS receipt.",
         },
@@ -475,7 +593,7 @@ export const seedStore = action({
       email: {
         enabled: true,
         businessEmail: "",
-        senderName: "DigiStore PK",
+        senderName: "Habitzy",
         notifyNewOrder: true,
         notifyNewPayment: true,
         notifyPaymentApproved: true,
@@ -490,6 +608,9 @@ export const seedStore = action({
       },
     });
 
-    return { ok: true, seeded: true };
+      return { ok: true, seeded: true };
+    } finally {
+      await ctx.runMutation(internal.seed.releaseLock, { owner });
+    }
   },
 });

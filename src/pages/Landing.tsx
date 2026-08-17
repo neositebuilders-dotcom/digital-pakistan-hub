@@ -11,6 +11,7 @@ import {
   ArrowRight,
   BadgeCheck,
   Banknote,
+  CalendarCheck,
   Clock,
   FileCheck2,
   Headset,
@@ -18,6 +19,7 @@ import {
   Landmark,
   Lock,
   MessageCircle,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -72,7 +74,7 @@ function ProductRow({ products, loading }: { products: ReturnType<typeof useQuer
       )}
       {!loading && (products ?? []).length === 0 && (
         <div className="col-span-full rounded-xl border border-dashed py-16 text-center text-sm text-muted-foreground">
-          Products are being added — check back soon.
+          New habit-building products are on the way — check back soon.
         </div>
       )}
       {(products ?? []).map((p) => (
@@ -92,80 +94,80 @@ const FAQS = [
     a: "As soon as our team verifies your payment — usually within a few hours, and always within 24 hours. The moment your payment is approved, your downloads unlock automatically and you'll get an email.",
   },
   {
-    q: "What if I don't have a card?",
-    a: "No problem — that's the point. You don't need a credit or debit card. Pay from any Easypaisa or JazzCash mobile account, or via a simple bank transfer.",
+    q: "I don't have a card. Can I still buy?",
+    a: "Absolutely — that's the point. You don't need a credit or debit card. Pay from any Easypaisa or JazzCash mobile account, or with a simple bank transfer, and you're done.",
   },
   {
     q: "Is it safe to upload my payment screenshot?",
     a: "Yes. Screenshots are stored securely and are only visible to our team for verification. We never share your payment information.",
   },
   {
+    q: "What format do the trackers and planners come in?",
+    a: "Most products are PDF, Excel or Notion templates that work on your phone and laptop. Each product page lists its exact formats and requirements, so you'll know before you buy.",
+  },
+  {
     q: "What happens if my payment is rejected?",
-    a: "You'll see the reason on your order page and receive an email. You can simply re-upload a correct screenshot or transaction ID and we'll verify it again.",
+    a: "You'll see the reason on your order page and receive an email. Simply re-upload a correct screenshot or transaction ID and we'll verify it again.",
   },
   {
     q: "Can I get a refund?",
     a: "Because digital products are delivered instantly, purchases are generally non-refundable. If a file is defective or doesn't match the description, message us on WhatsApp and we'll make it right.",
   },
   {
-    q: "How many times can I download?",
-    a: "Each product has a download limit (shown on the product page). Downloads are available forever as long as you stay within the limit. Need more? Just message us on WhatsApp.",
-  },
-  {
-    q: "What if the download link doesn't work?",
-    a: "Contact us on WhatsApp or email and we'll help you right away. Your order is saved in your account, so you can always access your files.",
+    q: "How many times can I download my files?",
+    a: "Each product has a download limit (shown on the product page). Files stay available forever as long as you're within the limit — need more? Just message us on WhatsApp.",
   },
 ];
 
 const TESTIMONIALS = [
   {
     name: "Ayesha Khan",
-    role: "Freelance designer, Lahore",
-    text: "Bought the business plan pack and the invoice tracker. Payment via Easypaisa took 2 minutes, and the download was unlocked within an hour. Exactly as described.",
+    role: "Student, Lahore",
+    text: "The habit tracker finally got me consistent with my morning routine — 40 days and counting. Payment via Easypaisa took two minutes and my download was unlocked within the hour.",
     stars: 5,
   },
   {
     name: "Muhammad Ali",
-    role: "Shopify seller, Karachi",
-    text: "The dropshipping course is honestly the best Rs 2,499 I've spent. The WhatsApp marketing toolkit alone paid for itself in a week.",
+    role: "Software engineer, Karachi",
+    text: "I've bought every 'productivity' template on the internet, and the time-blocking system is the first one I've actually stuck with. Worth every rupee.",
     stars: 5,
   },
   {
     name: "Fatima Zahra",
-    role: "Content creator, Islamabad",
-    text: "I was skeptical about paying via bank transfer to a store I found online, but the verification process made me feel safe. Files downloaded instantly after approval.",
+    role: "Freelance designer, Islamabad",
+    text: "The Ramadan tracker was perfect for my whole family — we all printed our own copies. Clear instructions, secure payment, and the download worked instantly on my phone.",
     stars: 5,
   },
   {
     name: "Hamza Sheikh",
-    role: "Student, Faisalabad",
-    text: "Great quality templates at prices that make sense in Pakistan. Support replied to my WhatsApp message in minutes. Highly recommended.",
+    role: "MBA student, Faisalabad",
+    text: "The Notion student kit cleaned up my entire semester. Support replied to my WhatsApp message in minutes when I had a question. Highly recommended.",
     stars: 4,
   },
   {
     name: "Sana Javed",
-    role: "Agency owner, Rawalpindi",
-    text: "The UI kit is seriously good — saved my team weeks of work. Secure download, clear license, and the whole buying flow took under 5 minutes.",
+    role: "Content creator, Rawalpindi",
+    text: "The journaling prompts pack is genuinely lovely — 365 days of questions that make you think. Bought it, paid by bank transfer, downloaded before dinner.",
     stars: 5,
   },
   {
     name: "Bilal Ahmed",
     role: "YouTuber, Multan",
-    text: "Bought the Lightroom presets and Canva pack. Easy JazzCash payment, clear instructions, and downloads worked perfectly on my phone.",
+    text: "The habit blueprint ebook is the most practical thing I've read about routines. No fluff, no 'just wake up at 5am' nonsense — it's written for real life in Pakistan.",
     stars: 5,
   },
 ];
 
 const WHY = [
   {
-    icon: Zap,
-    title: "Instant digital access",
-    text: "No shipping, no waiting at the courier. Your files are ready the moment your payment is verified.",
+    icon: RefreshCw,
+    title: "Habits that actually stick",
+    text: "Every product is built around small, repeatable wins — trackers, planners and systems designed to survive real life.",
   },
   {
     icon: ShieldCheck,
     title: "Secure & verified payments",
-    text: "Every payment is manually checked by our team before access is granted. Your money and files are protected.",
+    text: "Every payment is manually checked by our team before access is granted. Your money and your files are protected.",
   },
   {
     icon: Landmark,
@@ -214,16 +216,17 @@ export default function Landing() {
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 pt-14 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:pb-24 lg:pt-20">
           <motion.div variants={fadeUp} initial="hidden" animate="show">
             <Badge className="mb-5 gap-1.5 border-primary/20 bg-primary/5 px-3 py-1.5 text-primary">
-              <Truck className="size-3.5" /> Instant digital delivery in Pakistan
+              <Truck className="size-3.5" /> Instant downloads — made in Pakistan
             </Badge>
             <h1 className="text-4xl font-bold leading-[1.08] tracking-tight sm:text-5xl lg:text-[3.4rem]">
-              Premium digital products,{" "}
-              <span className="text-primary">delivered in minutes</span> — not days
+              Build better habits,{" "}
+              <span className="text-primary">one day at a time</span>
             </h1>
             <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-              Ebooks, templates, courses, UI kits and design resources made for Pakistan. Pay with{" "}
-              <strong className="font-semibold text-foreground">Bank Transfer, Easypaisa or JazzCash</strong>, upload
-              your receipt, and download your files the moment payment is verified.
+              Habitzy is your one-stop shop for habit trackers, planners, ebooks and courses that
+              actually fit real life in Pakistan. Pay with{" "}
+              <strong className="font-semibold text-foreground">Bank Transfer, Easypaisa or JazzCash</strong>,
+              upload your receipt, and start building the routine you've been putting off.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -265,32 +268,49 @@ export default function Landing() {
             className="relative mx-auto w-full max-w-md lg:max-w-none"
           >
             <div className="relative">
-              {/* floating gradient card */}
+              {/* habit tracker mockup */}
               <div className="rounded-2xl border bg-card p-4 shadow-[0_20px_60px_rgba(0,0,0,0.08)]">
                 <div className="flex items-center gap-3 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 p-4 text-white">
                   <div className="flex size-11 items-center justify-center rounded-lg bg-white/15">
-                    <Sparkles className="size-5" />
+                    <CalendarCheck className="size-5" />
                   </div>
                   <div>
-                    <p className="text-sm font-semibold">Premium Business Plan Pack</p>
-                    <p className="text-xs text-white/75">Templates · 3 files · Instant download</p>
+                    <p className="text-sm font-semibold">12-Month Habit Tracker</p>
+                    <p className="text-xs text-white/75">Notion + Excel · Track 12 habits</p>
                   </div>
                 </div>
-                <div className="mt-3 space-y-2.5">
-                  {[92, 78, 64].map((w, i) => (
-                    <div key={i} className="h-2.5 rounded-full bg-muted" style={{ width: `${w}%` }} />
+                <div className="mt-4 space-y-2.5">
+                  {[
+                    { label: "Morning routine", pct: 92 },
+                    { label: "Read 20 min", pct: 78 },
+                    { label: "Exercise", pct: 64 },
+                  ].map((h) => (
+                    <div key={h.label}>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-medium text-muted-foreground">{h.label}</span>
+                        <span className="font-semibold">{h.pct}%</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-muted">
+                        <div
+                          className="h-2 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500"
+                          style={{ width: `${h.pct}%` }}
+                        />
+                      </div>
+                    </div>
                   ))}
                 </div>
-                <div className="mt-4 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs text-muted-foreground line-through">Rs 1,499</span>{" "}
-                    <span className="text-lg font-bold">Rs 999</span>
+                <div className="mt-4 flex items-center justify-between border-t pt-3">
+                  <div className="flex items-center gap-1 text-xs font-semibold text-amber-500">
+                    <Star className="size-3.5 fill-amber-400 text-amber-400" /> 21-day streak
                   </div>
-                  <Badge className="bg-destructive text-white">-33%</Badge>
+                  <div>
+                    <span className="text-xs text-muted-foreground line-through">Rs 999</span>{" "}
+                    <span className="text-lg font-bold">Rs 699</span>
+                  </div>
                 </div>
                 <div className="mt-3 flex gap-2">
                   <div className="h-9 flex-1 rounded-lg bg-primary text-center text-[13px] font-semibold leading-9 text-primary-foreground">
-                    Buy now
+                    Start building
                   </div>
                   <div className="flex h-9 w-9 items-center justify-center rounded-lg border">
                     <Heart className="size-4 text-muted-foreground" />
@@ -337,8 +357,8 @@ export default function Landing() {
           {[
             { icon: Clock, title: "Verified in hours", text: "Payments checked fast" },
             { icon: Landmark, title: "3 payment methods", text: "Bank · Easypaisa · JazzCash" },
-            { icon: Users, title: "Trusted by creators", text: "Across Pakistan" },
-            { icon: Heart, title: "Lifetime access", text: "Download when you want" },
+            { icon: Users, title: "Trusted by builders", text: "Across Pakistan" },
+            { icon: RefreshCw, title: "Lifetime access", text: "Download when you want" },
           ].map((s) => (
             <div key={s.title} className="flex items-center gap-3">
               <s.icon className="size-5 shrink-0 text-primary" />
@@ -355,8 +375,8 @@ export default function Landing() {
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
         <SectionHeading
           eyebrow="Hand-picked"
-          title="Featured products"
-          subtitle="The tools our customers keep coming back for — curated and ready to download."
+          title="Featured habit-builders"
+          subtitle="The trackers, planners and guides our customers keep coming back to."
         />
         <ProductRow products={featured} loading={featured === undefined} />
         <div className="mt-8 text-center">
@@ -382,8 +402,8 @@ export default function Landing() {
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-20">
         <SectionHeading
           eyebrow="Browse by category"
-          title="Find exactly what you need"
-          subtitle="From ebooks to UI kits — organised so you can get to the good stuff fast."
+          title="Find your next good habit"
+          subtitle="Trackers, planners, ebooks and courses — organised so you can start today."
         />
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {(categories ?? []).map((c, i) => (
@@ -429,11 +449,11 @@ export default function Landing() {
                 <Tag className="size-3.5" /> Limited offer
               </Badge>
               <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                Get 10% off your first order
+                Start your first habit with 10% off
               </h3>
               <p className="mt-2 max-w-md text-sm text-white/80">
                 Use code <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono font-bold">WELCOME10</span> at
-                checkout. Works on most products, minimum order Rs 500.
+                checkout. Minimum order Rs 500.
               </p>
             </div>
             <Button
@@ -452,7 +472,7 @@ export default function Landing() {
         <SectionHeading
           eyebrow="Fresh off the desk"
           title="New releases"
-          subtitle="The latest products added to the store — be the first to grab them."
+          subtitle="The latest tools for better routines — be the first to grab them."
         />
         <ProductRow products={newArrivals} loading={newArrivals === undefined} />
       </section>
@@ -462,9 +482,9 @@ export default function Landing() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <SectionHeading
             center
-            eyebrow="Why choose us"
-            title="A store built around trust"
-            subtitle="Simple payments, honest verification and files that actually work."
+            eyebrow="Why Habitzy"
+            title="A store built around sticking with it"
+            subtitle="Simple payments, honest verification and tools that work in the real world."
           />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {WHY.map((w, i) => (
@@ -499,7 +519,7 @@ export default function Landing() {
         <PaymentSteps />
         <div className="mt-8 text-center">
           <Button className="cursor-pointer" size="lg" onClick={() => navigate("/store")}>
-            Start shopping <ArrowRight className="size-4" />
+            Start building <ArrowRight className="size-4" />
           </Button>
         </div>
       </section>
@@ -510,8 +530,8 @@ export default function Landing() {
           <SectionHeading
             center
             eyebrow="Real customers"
-            title="Loved across Pakistan"
-            subtitle="Freelancers, creators and business owners who buy with confidence."
+            title="Building better days, together"
+            subtitle="Students, freelancers and creators across Pakistan who bought with confidence."
           />
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {TESTIMONIALS.map((t, i) => (
@@ -581,11 +601,11 @@ export default function Landing() {
             }}
           />
           <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Ready to get your first product?
+            Your future self says thank you
           </h2>
           <p className="mx-auto mt-3 max-w-lg text-[15px] leading-6 text-muted-foreground">
-            Browse the store, pay the way that suits you, and download in minutes. If you ever get
-            stuck, we're one WhatsApp message away.
+            Pick a tracker, a planner or an ebook, pay the way that suits you, and start today. If
+            you ever get stuck, we're one WhatsApp message away.
           </p>
           <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:flex-row">
             <Button size="lg" className="cursor-pointer" onClick={() => navigate("/store")}>
@@ -600,7 +620,9 @@ export default function Landing() {
         </motion.div>
       </section>
 
-      <p className="sr-only">{siteName} — {general?.tagline ?? ""}</p>
+      <p className="sr-only">
+        {siteName} — {general?.tagline ?? "Build better habits, one day at a time"}
+      </p>
     </div>
   );
 }
