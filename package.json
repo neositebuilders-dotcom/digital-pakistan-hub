@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "prebuild": "node -e \"if(process.env.CONVEX_DEPLOYMENT){require('child_process').execSync('convex codegen',{stdio:'inherit'})}else{console.log('Skipping codegen: CONVEX_DEPLOYMENT not set')}\"",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "format": "prettier --write .",
