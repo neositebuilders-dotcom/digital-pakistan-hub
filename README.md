@@ -280,58 +280,70 @@ live in Convex cloud — Vercel only serves the built frontend (`dist/`). The
 (`/store/...`, `/order/...`, `/admin`, `/dashboard`) work with client-side
 routing.
 
-## One-time setup
+## Step 1 — Set up Convex (run locally)
 
-1. **Push the Convex backend to production** (run once from any machine with
-the Convex CLI):
+You must create a Convex project and generate the types **before** pushing to
+GitHub, because `src/convex/_generated/` is committed to the repo and Vercel
+needs it at build time (no Convex auth is available during the Vercel build).
 
-   ```bash
-   npx convex login
-   npx convex deploy --prod
-   ```
+```bash
+# Clone the repo locally
+npm install
 
-   This creates your production Convex deployment and uploads all functions.
-   Note the production deployment URL, e.g. `https://your-project-xxx.convex.cloud`.
+# Create a new Convex project (prompts you to log in or sign up)
+npx convex dev
+```
 
-2. **Set optional env vars on the Convex deployment:**
+This does three things:
+- Creates your Convex project and pushes all functions.
+- Generates `src/convex/_generated/` (types, API bindings).
+- Gives you a deployment URL like `https://your-project-xxx.convex.cloud`.
 
-   ```bash
-   npx convex env set VLY_APP_NAME Habitzy          # shown as the sender/app in OTP emails
-   npx convex env set VLY_INTEGRATION_KEY <your key> # enables transactional email (order & payment notifications)
-   ```
+You can stop the `convex dev` process with Ctrl+C once it says "Deploys are
+live".
 
-   `CONVEX_SITE_URL` is set automatically by Convex, and the email-OTP relay
-   is a managed endpoint, so customer sign-in works out of the box.
+**Set Convex env vars** (the email-OTP relay is managed, but this is optional):
 
-3. **In Vercel** (project → Settings → Environment Variables):
+```bash
+npx convex env set VLY_APP_NAME Habitzy
+```
 
-   - `VITE_CONVEX_URL` is already wired into the `build` script in
-     `package.json` (points at the production Convex deployment), so no Vercel
-     env var is needed. If you ever switch deployments, update the URL in that
-     script (a Vercel env var with the same name will NOT override it).
-   - Framework preset **Vite** is auto-detected: build command `npm run build`,
-     output directory `dist`. The `prebuild` script runs `convex codegen`
-     automatically, so Convex's generated types (`src/convex/_generated`,
-     gitignored) are created on Vercel before `tsc` runs — no manual step.
+`CONVEX_SITE_URL` is set automatically by Convex, and the email-OTP relay
+is a managed endpoint, so customer sign-in works out of the box.
 
-4. Deploy. On first visit the store auto-seeds its demo catalog, and the
-**first person to sign in becomes the admin** (via the email-OTP flow on
-`/auth`). Everything else is managed from `/admin`.
+## Step 2 — Commit the generated types
+
+```bash
+# The _generated folder is now tracked (removed from .gitignore)
+git add src/convex/_generated
+git commit -m "Add Convex generated types"
+git push origin main
+```
+
+## Step 3 — Set up Vercel
+
+1. Go to [vercel.com/new](https://vercel.com/new) and import your GitHub repo.
+2. Vercel auto-detects **Vite** — build command `npm run build`, output `dist`.
+3. Add one environment variable:
+
+   | Key | Value |
+   |---|---|
+   | `VITE_CONVEX_URL` | `https://your-project-xxx.convex.cloud` (from Step 1) |
+
+4. Deploy. Vercel builds the frontend against your Convex backend.
+
+## Step 4 — First visit
+
+On first load the store auto-seeds its demo catalog. The **first person to
+sign in** (via `/auth`, email OTP) becomes the admin — everything else is
+managed from `/admin`.
 
 > Seeded payment accounts are placeholders — replace them with your real
 > Bank Transfer / Easypaisa / JazzCash details under **Admin → Settings →
 > Payments**, and set your WhatsApp number under **Admin → Settings → General**.
 
-### Optional: auto-deploy Convex on every Vercel build
+## Step 5 — Deploying backend changes
 
-To push backend changes together with the frontend, set `CONVEX_DEPLOYMENT`
-(prod deployment URL) as a Vercel env var and change the Vercel build command
-to:
-
-```bash
-npx convex deploy && npm run build
-```
-
-(Requires the Vercel project to be linked to the same Convex account via
-`npx convex login` on the build machine; if you prefer, keep deploying Convex
-manually with `npx convex deploy --prod`.)
+Whenever you change `src/convex/` files, run `npx convex dev` locally to push
+and regenerate types, then commit the updated `src/convex/_generated/` and push.
+Vercel picks it up automatically.
