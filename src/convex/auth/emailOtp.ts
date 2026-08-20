@@ -16,6 +16,9 @@ export const emailOtp = Email({
     return generateRandomString(random, alphabet, 6);
   },
   async sendVerificationRequest({ identifier: email, token }) {
+    // Timeout after 10 seconds so the action doesn't hang and drop
+    // the Convex WebSocket connection.
+    const TIMEOUT_MS = 10_000;
     try {
       await axios.post(
         "https://auth.freebuff.app/send_otp",
@@ -28,10 +31,14 @@ export const emailOtp = Email({
           headers: {
             "x-api-key": "fb_email_2crN1hqIArZP2bEfvjp5Qik4",
           },
+          timeout: TIMEOUT_MS,
         },
       );
-    } catch (error) {
-      throw new Error(JSON.stringify(error));
+    } catch (error: any) {
+      const detail =
+        error?.response?.data ?? error?.message ?? String(error);
+      console.warn("[emailOtp] sendVerificationRequest failed:", detail);
+      throw new Error(`Failed to send verification email: ${detail}`);
     }
   },
 });

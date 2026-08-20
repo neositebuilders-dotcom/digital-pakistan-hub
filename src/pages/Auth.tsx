@@ -58,16 +58,20 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
-      await signIn("email-otp", formData);
+      const email = formData.get("email") as string;
+      console.log("[Auth] Sending OTP to:", email);
+      await signIn("email-otp", { email });
+      console.log("[Auth] OTP sent successfully");
       setStep({ email: formData.get("email") as string });
       setIsLoading(false);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Email sign-in error:", error);
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Failed to send verification code. Please try again.",
-      );
+      const msg = error?.message ?? String(error);
+      if (msg.includes("Connection lost")) {
+        setError("Connection to server lost. Please check your internet and try again.");
+      } else {
+        setError(msg || "Failed to send verification code. Please try again.");
+      }
       setIsLoading(false);
     }
   };
@@ -78,17 +82,22 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setError(null);
     try {
       const formData = new FormData(event.currentTarget);
-      await signIn("email-otp", formData);
-
-      console.log("signed in");
-
-      navigate(redirect);
-    } catch (error) {
-      console.error("OTP verification error:", error);
-
-      setError("The verification code you entered is incorrect.");
+      // Debug: log form data to verify what's being sent
+      const params: Record<string, string> = {};
+      formData.forEach((value, key) => { params[key] = String(value); });
+      console.log("[OTP] form params:", params);
+      await signIn("email-otp", { email: params.email, code: params.code });
+      // Reset loading state on success; the useEffect above will handle redirect
       setIsLoading(false);
-
+    } catch (error: any) {
+      console.error("OTP verification error:", error);
+      const msg = error?.message ?? String(error);
+      if (msg.includes("Connection lost")) {
+        setError("Connection to server lost. Please check your internet and try again.");
+      } else {
+        setError("The verification code you entered is incorrect.");
+      }
+      setIsLoading(false);
       setOtp("");
     }
   };
@@ -97,14 +106,17 @@ function Auth({ redirectAfterAuth }: AuthProps = {}) {
     setIsLoading(true);
     setError(null);
     try {
-      console.log("Attempting anonymous sign in...");
       await signIn("anonymous");
-      console.log("Anonymous sign in successful");
-      navigate(redirect);
-    } catch (error) {
+      // Reset loading state on success; the useEffect above will handle redirect
+      setIsLoading(false);
+    } catch (error: any) {
       console.error("Guest login error:", error);
-      console.error("Error details:", JSON.stringify(error, null, 2));
-      setError(`Failed to sign in as guest: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      const msg = error?.message ?? String(error);
+      if (msg.includes("Connection lost")) {
+        setError("Connection to server lost. Please check your internet and try again.");
+      } else {
+        setError(`Failed to sign in as guest: ${msg}`);
+      }
       setIsLoading(false);
     }
   };
